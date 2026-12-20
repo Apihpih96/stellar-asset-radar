@@ -30,6 +30,12 @@ export async function attest(client, attesterPublicKey, assetContractId, result)
     flags: result.flags,
     verdict: VERDICT_CODE[result.verdict],
   });
+  const simError = tx.simulation && "error" in tx.simulation ? String(tx.simulation.error) : null;
+  if (simError) {
+    const num = simError.match(/Error\(Contract, #(\d+)\)/)?.[1];
+    const name = { 1: "NotAttester", 2: "ScoreOutOfRange" }[num];
+    throw new Error(`registry rejected the verdict: ${name ?? simError.split("\n")[0]}`);
+  }
   const sent = await tx.signAndSend();
   const hash = sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash;
   if (sent.result?.isErr?.()) throw new Error("registry rejected: " + JSON.stringify(sent.result.unwrapErr()));

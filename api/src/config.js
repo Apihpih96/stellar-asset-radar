@@ -1,8 +1,15 @@
+// Loads api/.env when present (Node 21.7+), then reads settings from the environment.
+try {
+  process.loadEnvFile(new URL("../.env", import.meta.url).pathname);
+} catch {
+  // no .env file: use the environment and the defaults below
+}
+
 // Defaults point at the public testnet deployment (see DEPLOYMENTS.md).
 export const config = {
   network: process.env.NETWORK ?? "testnet",
-  registryId: process.env.REGISTRY_ID ?? "CDOKVOKB32CDUCLRZNW5BKEEQ2HTRY62KXP6L3SZPVH65T3UMQR6TV5F",
-  vaultId: process.env.VAULT_ID ?? "CBRL25YW75H3WQDKWMXM4CWMNKCFTFDMNCMIR45TKV4HYLHWHOPRLCRL",
+  registryId: process.env.REGISTRY_ID ?? "CB63QJOS42BMYZLEPVWKSZDGRCDAJIPT6EBEJ43MELFOD6UXXITZL3W6",
+  vaultId: process.env.VAULT_ID ?? "CCVUJNIQICZWL6JJZQXZPCVEJQHUXB6OE3PZWDBZQS2HW3NRXN32DZZO",
   // Any funded account; used only as the source for read-only simulations.
   readAs: process.env.READ_AS ?? "GD2DLAR5YDGHXICUYEWM6GJMN3QLDYUIX6CCV545XCKQFJ7SZIKDGOU4",
   attesterSecret: process.env.ATTESTER_SECRET, // needed only to write verdicts

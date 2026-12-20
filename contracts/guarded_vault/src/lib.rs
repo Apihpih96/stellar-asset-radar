@@ -13,6 +13,22 @@ pub trait RegistryApi {
     fn is_safe(env: Env, asset: Address, max_age: u32) -> bool;
 }
 
+const TTL_THRESHOLD: u32 = 17_280 * 7;
+const TTL_EXTEND: u32 = 17_280 * 30;
+
+fn bump_instance(env: &Env) {
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
+}
+
+fn save_balance(env: &Env, key: &DataKey, bal: i128) {
+    env.storage().persistent().set(key, &bal);
+    env.storage()
+        .persistent()
+        .extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND);
+}
+
 #[contracttype]
 #[derive(Clone)]
 enum DataKey {
@@ -59,6 +75,7 @@ impl GuardedVault {
     pub fn __constructor(env: Env, registry: Address, max_age: u32) {
         env.storage().instance().set(&DataKey::Registry, &registry);
         env.storage().instance().set(&DataKey::MaxAge, &max_age);
+        bump_instance(&env);
     }
 
     pub fn registry(env: Env) -> Address {
@@ -72,6 +89,7 @@ impl GuardedVault {
         if amount <= 0 {
             return Err(Error::InvalidAmount);
         }
+        bump_instance(&env);
         let max_age: u32 = env.storage().instance().get(&DataKey::MaxAge).unwrap();
         let registry = RegistryClient::new(&env, &Self::registry(env.clone()));
         if !registry.is_safe(&token, &max_age) {
@@ -80,7 +98,7 @@ impl GuardedVault {
         token::Client::new(&env, &token).transfer(&user, env.current_contract_address(), &amount);
         let key = DataKey::Balance(user.clone(), token.clone());
         let bal: i128 = env.storage().persistent().get(&key).unwrap_or(0) + amount;
-        env.storage().persistent().set(&key, &bal);
+        save_balance(&env, &key, bal);
         Deposited {
             user,
             token,
@@ -101,8 +119,9 @@ impl GuardedVault {
         if bal < amount {
             return Err(Error::InsufficientBalance);
         }
+        bump_instance(&env);
         let left = bal - amount;
-        env.storage().persistent().set(&key, &left);
+        save_balance(&env, &key, left);
         token::Client::new(&env, &token).transfer(&env.current_contract_address(), &user, &amount);
         Withdrawn {
             user,

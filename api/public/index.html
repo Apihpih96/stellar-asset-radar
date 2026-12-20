@@ -52,6 +52,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const color = (v, invert) => { const bad = invert ? 100 - v : v; return bad >= 60 ? "var(--danger)" : bad >= 35 ? "var(--caution)" : "var(--low)"; };
+const age = (d) => d == null ? "age unknown" : d >= 365 ? "over a year old" : d === 1 ? "1 day old" : `${d} days old`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 
 async function scan(code, issuer, network) {
@@ -76,7 +77,7 @@ async function scan(code, issuer, network) {
       <div>Trust <b>${r.trust}</b>/100<div class="bar"><div style="width:${r.trust}%;background:${color(r.trust, true)}"></div></div></div>
     </div>
     ${r.reasons.length ? "<ul>" + r.reasons.map((x) => `<li>${esc(x)}</li>`).join("") + "</ul>" : "<p>No red flags found.</p>"}
-    <p class="muted">${f.holders.toLocaleString()} holders · issuer ${f.ageDays ?? "?"} days old · ${f.hasLiquidity ? "has liquidity" : "no liquidity"} · domain ${esc(f.homeDomain ?? "none")}</p>
+    <p class="muted">${f.holders.toLocaleString()} ${f.holders === 1 ? "holder" : "holders"} · issuer ${age(f.ageDays)} · ${f.hasLiquidity ? "has liquidity" : "no liquidity"} · domain ${esc(f.homeDomain ?? "none")}</p>
     ${onchain}
   </div>`;
 }

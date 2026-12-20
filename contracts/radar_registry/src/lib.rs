@@ -8,9 +8,16 @@ use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, Address, Env,
 };
 
-/// Keep records alive for roughly 30 days of ledgers (5s each).
+/// Keep the contract and its records alive for roughly 30 days of ledgers (5s each),
+/// topping up whenever they drop below 7 days.
 const TTL_THRESHOLD: u32 = 17_280 * 7;
 const TTL_EXTEND: u32 = 17_280 * 30;
+
+fn bump_instance(env: &Env) {
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
+}
 
 #[contracttype]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -78,6 +85,7 @@ pub struct RadarRegistry;
 impl RadarRegistry {
     pub fn __constructor(env: Env, admin: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
+        bump_instance(&env);
     }
 
     pub fn admin(env: Env) -> Address {
@@ -87,6 +95,7 @@ impl RadarRegistry {
     /// Admin approves or removes a scanner key.
     pub fn set_attester(env: Env, attester: Address, enabled: bool) {
         Self::admin(env.clone()).require_auth();
+        bump_instance(&env);
         let key = DataKey::Attester(attester.clone());
         if enabled {
             env.storage().persistent().set(&key, &true);
@@ -123,6 +132,7 @@ impl RadarRegistry {
         if control > 100 || trust > 100 {
             return Err(Error::ScoreOutOfRange);
         }
+        bump_instance(&env);
         let report = Report {
             control,
             trust,
@@ -150,13 +160,15 @@ impl RadarRegistry {
         env.storage().persistent().get(&DataKey::Report(asset))
     }
 
-    /// True when the asset has a verdict that is not DANGER and is at most `max_age` ledgers old.
-    /// Unknown assets are not safe.
+    /// True when the asset has a verdict that is not DANGER, is at most `max_age` ledgers old,
+    /// and was written by an attester that is still approved. Unknown assets are not safe, and
+    /// removing a compromised attester voids every verdict it wrote.
     pub fn is_safe(env: Env, asset: Address, max_age: u32) -> bool {
         match Self::report(env.clone(), asset) {
             Some(r) => {
                 r.verdict != Verdict::Danger
                     && env.ledger().sequence().saturating_sub(r.ledger) <= max_age
+                    && Self::is_attester(env, r.attester)
             }
             None => false,
         }

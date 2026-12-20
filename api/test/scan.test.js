@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FLAG, issuerLocked, parseTomlCurrencies, scanAsset, score } from "../src/scan.js";
+import { FLAG, isPrivateIp, isSafePublicHost, issuerLocked, orgName, parseTomlCurrencies, scanAsset, score } from "../src/scan.js";
 
 const base = { clawback: false, revocable: false, authRequired: false, immutable: false, locked: true,
   homeDomain: "example.com", listedInToml: true, holders: 5000, hasLiquidity: true, ageDays: 400 };
@@ -38,12 +38,37 @@ test("toml parser finds currencies", () => {
   const toml = `ORG_NAME="X"\n[[CURRENCIES]]\ncode="ABC"\nissuer="GAAA"\n[[CURRENCIES]]\ncode = "DEF"\nissuer = "GBBB"\n[DOCUMENTATION]\nORG_URL="x"`;
   assert.deepEqual(parseTomlCurrencies(toml), [{ code: "ABC", issuer: "GAAA" }, { code: "DEF", issuer: "GBBB" }]);
   assert.deepEqual(parseTomlCurrencies(null), []);
+  assert.deepEqual(parseTomlCurrencies(`[[CURRENCIES]]\ncode='Q'\nissuer='GQ'`), [{ code: "Q", issuer: "GQ" }]);
+  assert.equal(orgName(`[DOCUMENTATION]\nORG_NAME="Acme Ltd"`), "Acme Ltd");
+});
+
+test("private and loopback addresses are blocked", () => {
+  for (const ip of ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "::1", "fd00::1", "::ffff:127.0.0.1"])
+    assert.equal(isPrivateIp(ip), true, ip);
+  for (const ip of ["1.1.1.1", "104.16.0.1", "2606:4700::1111"]) assert.equal(isPrivateIp(ip), false, ip);
+});
+
+test("home_domain must be a public hostname", async () => {
+  const pub = async () => [{ address: "93.184.216.34" }];
+  const priv = async () => [{ address: "10.0.0.5" }];
+  assert.equal(await isSafePublicHost("example.com", pub), true);
+  assert.equal(await isSafePublicHost("internal.example.com", priv), false);
+  assert.equal(await isSafePublicHost("localhost", pub), false);
+  assert.equal(await isSafePublicHost("127.0.0.1", pub), false);
+  assert.equal(await isSafePublicHost("a b.com", pub), false);
+});
+
+test("unreadable toml gets its own reason", () => {
+  const r = score({ ...base, listedInToml: false, tomlFound: false });
+  assert.ok(r.reasons.some((x) => /No readable stellar.toml/.test(x)));
 });
 
 test("issuer lock detection", () => {
   assert.equal(issuerLocked({ thresholds: { med_threshold: 0 }, signers: [{ weight: 0 }] }), true);
   assert.equal(issuerLocked({ thresholds: { med_threshold: 0 }, signers: [{ weight: 1 }] }), false);
-  assert.equal(issuerLocked({ thresholds: { med_threshold: 5 }, signers: [{ weight: 1 }] }), true);
+  // set_options needs the HIGH threshold: weight 1 under high 5 can no longer change flags.
+  assert.equal(issuerLocked({ thresholds: { med_threshold: 1, high_threshold: 5 }, signers: [{ weight: 1 }] }), true);
+  assert.equal(issuerLocked({ thresholds: { med_threshold: 5, high_threshold: 5 }, signers: [{ weight: 3 }, { weight: 2 }] }), false);
 });
 
 test("scanAsset rejects bad input before any network call", async () => {
@@ -57,13 +82,19 @@ test("scanAsset end to end with a mocked Horizon", async () => {
     [/\/assets\?/, { _embedded: { records: [{ flags: { auth_clawback_enabled: true, auth_revocable: true }, accounts: { authorized: 2 }, liquidity_pools_amount: "0", contract_id: "CXYZ" }] } }],
     [/\/operations\?/, { _embedded: { records: [{ created_at: new Date().toISOString() }] } }],
     [/\/order_book\?/, { bids: [], asks: [] }],
-    [/\/accounts\//, { home_domain: "", thresholds: { med_threshold: 0 }, signers: [{ weight: 1 }] }],
+    [/\/accounts\//, { home_domain: "evil.internal.example", thresholds: { med_threshold: 0 }, signers: [{ weight: 1 }] }],
   ];
+  const fetched = [];
   const fetchImpl = async (url) => {
+    fetched.push(url);
     const hit = routes.find(([re]) => re.test(url));
     return { ok: !!hit, status: hit ? 200 : 404, json: async () => hit[1], text: async () => "" };
   };
-  const r = await scanAsset({ code: "RUG", issuer, network: "testnet", fetchImpl });
+  // home_domain resolves to a private address, so its toml must never be fetched.
+  const resolveHost = async () => [{ address: "10.0.0.5" }];
+  const r = await scanAsset({ code: "RUG", issuer, network: "testnet", fetchImpl, resolveHost });
+  assert.ok(!fetched.some((u) => u.includes("evil.internal.example")));
+  assert.equal(r.facts.tomlFound, false);
   assert.equal(r.verdict, "DANGER");
   assert.equal(r.asset.contractId, "CXYZ");
   assert.equal(r.facts.holders, 2);

@@ -16,7 +16,7 @@ The second call reads the verdict stored in the deployed testnet Radar Registry.
 ## Contracts
 
 ```bash
-cargo test            # needs Rust; 10 tests
+cargo test            # needs Rust; 12 tests
 stellar contract build
 ```
 

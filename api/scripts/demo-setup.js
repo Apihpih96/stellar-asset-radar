@@ -9,6 +9,11 @@ import {
   TransactionBuilder, BASE_FEE,
 } from "@stellar/stellar-sdk";
 
+if (!process.env.DEMO_USER_SECRET) {
+  console.error("set DEMO_USER_SECRET to a funded testnet secret key (S...)");
+  process.exit(1);
+}
+
 const horizon = new Horizon.Server("https://horizon-testnet.stellar.org");
 const user = Keypair.fromSecret(process.env.DEMO_USER_SECRET);
 

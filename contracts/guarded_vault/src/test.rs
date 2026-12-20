@@ -27,7 +27,14 @@ fn setup() -> Setup {
     let token = env.register_stellar_asset_contract_v2(issuer).address();
     let user = Address::generate(&env);
     StellarAssetClient::new(&env, &token).mint(&user, &1_000);
-    Setup { env, vault, registry, attester, user, token }
+    Setup {
+        env,
+        vault,
+        registry,
+        attester,
+        user,
+        token,
+    }
 }
 
 #[test]
@@ -40,7 +47,8 @@ fn unrated_token_rejected() {
 #[test]
 fn danger_token_rejected() {
     let s = setup();
-    s.registry.attest(&s.attester, &s.token, &90, &5, &7, &Verdict::Danger);
+    s.registry
+        .attest(&s.attester, &s.token, &90, &5, &7, &Verdict::Danger);
     let res = s.vault.try_deposit(&s.user, &s.token, &100);
     assert_eq!(res, Err(Ok(Error::UnsafeAsset)));
 }
@@ -48,12 +56,17 @@ fn danger_token_rejected() {
 #[test]
 fn safe_token_deposit_and_withdraw() {
     let s = setup();
-    s.registry.attest(&s.attester, &s.token, &10, &80, &0, &Verdict::Low);
+    s.registry
+        .attest(&s.attester, &s.token, &10, &80, &0, &Verdict::Low);
     assert_eq!(s.vault.deposit(&s.user, &s.token, &300), 300);
     assert_eq!(TokenClient::new(&s.env, &s.token).balance(&s.user), 700);
     // Token turns dangerous: new deposits stop, but the user can still leave.
-    s.registry.attest(&s.attester, &s.token, &90, &5, &7, &Verdict::Danger);
-    assert_eq!(s.vault.try_deposit(&s.user, &s.token, &1), Err(Ok(Error::UnsafeAsset)));
+    s.registry
+        .attest(&s.attester, &s.token, &90, &5, &7, &Verdict::Danger);
+    assert_eq!(
+        s.vault.try_deposit(&s.user, &s.token, &1),
+        Err(Ok(Error::UnsafeAsset))
+    );
     assert_eq!(s.vault.withdraw(&s.user, &s.token, &300), 0);
     assert_eq!(TokenClient::new(&s.env, &s.token).balance(&s.user), 1_000);
 }
@@ -61,7 +74,11 @@ fn safe_token_deposit_and_withdraw() {
 #[test]
 fn overdraw_rejected() {
     let s = setup();
-    s.registry.attest(&s.attester, &s.token, &10, &80, &0, &Verdict::Low);
+    s.registry
+        .attest(&s.attester, &s.token, &10, &80, &0, &Verdict::Low);
     s.vault.deposit(&s.user, &s.token, &50);
-    assert_eq!(s.vault.try_withdraw(&s.user, &s.token, &51), Err(Ok(Error::InsufficientBalance)));
+    assert_eq!(
+        s.vault.try_withdraw(&s.user, &s.token, &51),
+        Err(Ok(Error::InsufficientBalance))
+    );
 }

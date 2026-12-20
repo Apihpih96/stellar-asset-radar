@@ -67,3 +67,25 @@ fn removed_attester_rejected() {
     let res = client.try_attest(&attester, &asset, &10, &80, &0, &Verdict::Low);
     assert_eq!(res, Err(Ok(Error::NotAttester)));
 }
+
+#[test]
+fn removing_attester_voids_its_verdicts() {
+    let (env, client, _admin, attester) = setup();
+    let asset = Address::generate(&env);
+    client.attest(&attester, &asset, &10, &80, &0, &Verdict::Low);
+    assert!(client.is_safe(&asset, &100));
+    client.set_attester(&attester, &false);
+    assert!(!client.is_safe(&asset, &100));
+}
+
+#[test]
+fn only_admin_can_set_attester() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let id = env.register(RadarRegistry, (&admin,));
+    let client = RadarRegistryClient::new(&env, &id);
+    // No auth mocked: the admin signature is missing, so this must fail.
+    assert!(client
+        .try_set_attester(&Address::generate(&env), &true)
+        .is_err());
+}

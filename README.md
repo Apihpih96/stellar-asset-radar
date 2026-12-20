@@ -40,15 +40,15 @@ Everything below is live and verifiable. Full list in [DEPLOYMENTS.md](DEPLOYMEN
 
 | Item | Address or transaction |
 | --- | --- |
-| Radar Registry | [`CDOKVOKB32CDUCLRZNW5BKEEQ2HTRY62KXP6L3SZPVH65T3UMQR6TV5F`](https://stellar.expert/explorer/testnet/contract/CDOKVOKB32CDUCLRZNW5BKEEQ2HTRY62KXP6L3SZPVH65T3UMQR6TV5F) |
-| Guarded Vault | [`CBRL25YW75H3WQDKWMXM4CWMNKCFTFDMNCMIR45TKV4HYLHWHOPRLCRL`](https://stellar.expert/explorer/testnet/contract/CBRL25YW75H3WQDKWMXM4CWMNKCFTFDMNCMIR45TKV4HYLHWHOPRLCRL) |
-| GOOD verdict written (CAUTION) | [90080b71…](https://stellar.expert/explorer/testnet/tx/90080b711dfbf313032eab2ce59ef7ed5f5e216d870448c71f8e9fcb6e1f093c) |
-| RUG verdict written (DANGER) | [40c77198…](https://stellar.expert/explorer/testnet/tx/40c77198433411702aaf361b6198077c75dd0366f2b75f9f5561d716871be1c3) |
-| GOOD deposit accepted by the vault | [a59f01d0…](https://stellar.expert/explorer/testnet/tx/a59f01d0985d4469eb93fc314a9d72ca3a34c61164b52b1b709d4af1cce17b3a) |
+| Radar Registry | [`CB63QJOS42BMYZLEPVWKSZDGRCDAJIPT6EBEJ43MELFOD6UXXITZL3W6`](https://stellar.expert/explorer/testnet/contract/CB63QJOS42BMYZLEPVWKSZDGRCDAJIPT6EBEJ43MELFOD6UXXITZL3W6) |
+| Guarded Vault | [`CCVUJNIQICZWL6JJZQXZPCVEJQHUXB6OE3PZWDBZQS2HW3NRXN32DZZO`](https://stellar.expert/explorer/testnet/contract/CCVUJNIQICZWL6JJZQXZPCVEJQHUXB6OE3PZWDBZQS2HW3NRXN32DZZO) |
+| GOOD verdict written (CAUTION) | [47e8c925…](https://stellar.expert/explorer/testnet/tx/47e8c92500d20fc75d80e4e12089119e7f16f4b88756bd4ceba5265af4ac6343) |
+| RUG verdict written (DANGER) | [a3c0710c…](https://stellar.expert/explorer/testnet/tx/a3c0710cb2537fbab2320fa33b43149e8775509214d97aa9039975e834a5e7fe) |
+| GOOD deposit accepted by the vault | [b1e2428b…](https://stellar.expert/explorer/testnet/tx/b1e2428b3934c1a4369aea89b3d5ee605ca4aff24807fede253fd4b7b6438208) |
 | RUG deposit refused | `Error(Contract, #1) UnsafeAsset` during simulation, so it never reaches the ledger |
-| RUG issuer claws back 500 RUG from the user | [701a5462…](https://stellar.expert/explorer/testnet/tx/701a5462181e4437f1947a644921da96c31dd8e313365e247065532274a45848) |
-| Agent pays 0.01 USDC over x402 | [838807d5…](https://stellar.expert/explorer/testnet/tx/838807d5bd7a7af63bef19f08919f97dd904f85d733446f9a8f23ebc48e16950) |
-| …and gets the verdict written on-chain | [7c954dc1…](https://stellar.expert/explorer/testnet/tx/7c954dc148362d0e9b2f8233475b06d02dd78b4e2ac6efa5eeffb8a0ed849ede) |
+| RUG issuer claws back 200 RUG from the user | [40a56183…](https://stellar.expert/explorer/testnet/tx/40a561836943fa9a3afc0f45f46ad3f02d3e637d4af3a2c47d0e0167ed243389) |
+| Agent pays 0.01 USDC over x402 | [0b864e7a…](https://stellar.expert/explorer/testnet/tx/0b864e7afbe9fa100e59eb968a5bebeab2493c19a1a1f5480cb0e3f22fdbab92) |
+| …and gets the verdict written on-chain | [8022cc7f…](https://stellar.expert/explorer/testnet/tx/8022cc7f2d9eae0bd54280bd54118e2d0456b37c5db2150df02da6b73a685c62) |
 
 ## How to run
 
@@ -59,7 +59,7 @@ You need Node 20+ (22 tested). For the contracts you also need Rust with the `wa
 ```bash
 cd api
 npm install
-npm test                 # 8 scanner tests, no network
+npm test                 # 11 scanner tests, no network
 npm start                # http://localhost:8787
 ```
 
@@ -75,7 +75,7 @@ The free endpoints read the deployed testnet registry, so `GET /api/report?code=
 ### 2. Contracts
 
 ```bash
-cargo test                       # 10 tests: registry (6) + guarded vault (4)
+cargo test                       # 12 tests: registry (8) + guarded vault (4)
 stellar contract build           # builds both .wasm files
 ```
 
@@ -119,7 +119,7 @@ Expected `demo:vault` output:
 ```
 GOOD: deposited, vault balance 1000000000 -> https://stellar.expert/explorer/testnet/tx/…
 RUG: vault refused the deposit -> Error(Contract, #1) UnsafeAsset
-RUG issuer clawed back 500 RUG from the user -> https://stellar.expert/explorer/testnet/tx/…
+RUG issuer clawed back 200 RUG from the user -> https://stellar.expert/explorer/testnet/tx/…
 ```
 
 ## API
@@ -139,7 +139,8 @@ fn set_attester(attester: Address, enabled: bool)            // admin only
 fn attest(attester: Address, asset: Address, control: u32, trust: u32,
           flags: u32, verdict: Verdict) -> Result<Report, Error> // approved attesters only
 fn report(asset: Address) -> Option<Report>
-fn is_safe(asset: Address, max_age: u32) -> bool               // false if unknown, DANGER or stale
+fn is_safe(asset: Address, max_age: u32) -> bool               // false if unknown, DANGER, stale,
+                                                               // or written by a removed attester
 
 // Guarded Vault
 fn deposit(user: Address, token: Address, amount: i128) -> Result<i128, Error> // UnsafeAsset = #1
@@ -162,6 +163,15 @@ Events: `Attested { asset, verdict, control, trust }`, `AttesterSet`, `Deposited
 | 64 | No order book or pool liquidity |
 | 128 | Issuer account less than 7 days old |
 | 256 | Fewer than 10 holders |
+
+## Security and robustness
+
+- **Removing an attester voids its verdicts.** `is_safe` checks that the verdict's attester is still approved, so a leaked scanner key can be shut off in one call.
+- **Withdrawals never depend on the registry.** A token that turns DANGER stops new deposits but never traps funds.
+- **Storage stays alive.** The contract instances, verdicts and vault balances extend their TTL on every write.
+- **No SSRF through `home_domain`.** The issuer controls that field, so the server only fetches `stellar.toml` from public hostnames (no IP literals, no names that resolve to private or loopback addresses, redirects re-checked, 100 KB cap).
+- **You don't pay for failures.** If a paid `/api/attest` call fails (unknown asset, registry error), the x402 payment is not settled.
+- **Free endpoints are rate-limited** (30 a minute per IP) and identical scans are cached for 60 seconds.
 
 ## Honest limits
 
