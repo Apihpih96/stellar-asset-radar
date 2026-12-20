@@ -2,6 +2,8 @@
 
 **Before you buy a Stellar token, see what its issuer can do to your balance.**
 
+Demo video (1:49): https://youtu.be/ACPRvUOIido
+
 Every Stellar asset carries issuer flags. With `AUTH_REVOCABLE` the issuer can freeze any holder. With `AUTH_CLAWBACK_ENABLED` it can pull tokens straight out of your wallet. Wallets and DEX screens rarely show this. Price charts never do.
 
 Stellar Asset Radar turns those facts into a verdict that people, AI agents and smart contracts can use:
