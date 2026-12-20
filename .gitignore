@@ -1,0 +1,10 @@
+
+# Local settings
+# Rust's output directory
+.env
+.soroban
+.stellar
+demo-assets.json
+node_modules
+target
+test_snapshots

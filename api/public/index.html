@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Stellar Asset Radar</title>
+<style>
+  :root { --bg:#0b0f17; --card:#131a26; --text:#e7ecf3; --muted:#8a96a8; --low:#2fbf71; --caution:#f2b134; --danger:#ef4d4d; --line:#243045; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 18px 60px; }
+  h1 { margin:0 0 6px; font-size: 28px; }
+  p.sub { margin:0 0 24px; color:var(--muted); line-height:1.5; }
+  form { display:grid; grid-template-columns: 110px 1fr 120px auto; gap:8px; }
+  input, select, button { font: inherit; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); }
+  button { background:#3b6cff; border-color:#3b6cff; cursor:pointer; font-weight:600; }
+  .examples { margin:10px 0 24px; color:var(--muted); font-size:14px; }
+  .examples a { color:#9db6ff; cursor:pointer; margin-right:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; margin-top:16px; }
+  .verdict { display:inline-block; padding:4px 12px; border-radius:999px; font-weight:700; letter-spacing:.04em; }
+  .LOW { background:rgba(47,191,113,.15); color:var(--low); }
+  .CAUTION { background:rgba(242,177,52,.15); color:var(--caution); }
+  .DANGER { background:rgba(239,77,77,.15); color:var(--danger); }
+  .bars { display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin:18px 0; }
+  .bar { height:10px; background:#0d131d; border-radius:6px; overflow:hidden; margin-top:6px; }
+  .bar > div { height:100%; }
+  ul { padding-left:18px; line-height:1.6; }
+  .muted { color:var(--muted); font-size:14px; }
+  code { font-size:13px; word-break: break-all; }
+  @media (max-width: 640px) { form { grid-template-columns: 1fr; } .bars { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Stellar Asset Radar</h1>
+  <p class="sub">Before you buy a Stellar token, see what its issuer can do to your balance. Radar reads the issuer's flags, keys, domain, holders and liquidity, then gives two scores: <b>control</b> (power over holders) and <b>trust</b> (public evidence behind the issuer).</p>
+
+  <form id="f">
+    <input id="code" placeholder="Code" required />
+    <input id="issuer" placeholder="Issuer (G...)" required />
+    <select id="network"><option value="mainnet">Mainnet</option><option value="testnet">Testnet</option></select>
+    <button>Scan</button>
+  </form>
+  <div class="examples">Try:
+    <a data-c="USDC" data-i="GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN" data-n="mainnet">USDC</a>
+    <a data-c="AQUA" data-i="GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA" data-n="mainnet">AQUA</a>
+    <a data-c="RUG" data-i="GDW7WKUHQFJX6V5OUXFNUEHPDGXLXHYLYYJZ2M3GTJEM6FH6RZITZLVS" data-n="testnet">RUG (testnet demo)</a>
+    <a data-c="GOOD" data-i="GDEMMYA56ZIJMXHGDHUWDAXFZRIP7HXEZPGG5QJFXWZDZQUAX2YY5OZF" data-n="testnet">GOOD (testnet demo)</a>
+  </div>
+  <div id="out"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const color = (v, invert) => { const bad = invert ? 100 - v : v; return bad >= 60 ? "var(--danger)" : bad >= 35 ? "var(--caution)" : "var(--low)"; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+async function scan(code, issuer, network) {
+  $("out").innerHTML = '<div class="card muted">Scanning…</div>';
+  const q = `code=${encodeURIComponent(code)}&issuer=${encodeURIComponent(issuer)}`;
+  const r = await fetch(`/api/scan?${q}&network=${network}`).then((x) => x.json());
+  if (r.error) { $("out").innerHTML = `<div class="card">Error: ${esc(r.error)}</div>`; return; }
+  let onchain = "";
+  if (network === "testnet") {
+    const rep = await fetch(`/api/report?${q}`).then((x) => x.json()).catch(() => null);
+    onchain = rep?.report
+      ? `<p class="muted">On-chain registry verdict: <span class="verdict ${rep.report.verdict}">${rep.report.verdict}</span> · ${rep.ageLedgers} ledgers old · asset contract <code>${esc(rep.asset.contractId)}</code></p>`
+      : `<p class="muted">No on-chain verdict yet for this asset.</p>`;
+  }
+  const f = r.facts;
+  $("out").innerHTML = `<div class="card">
+    <span class="verdict ${r.verdict}">${r.verdict}</span>
+    <h2 style="margin:12px 0 4px">${esc(r.asset.code)} ${f.orgName ? "· " + esc(f.orgName) : ""}</h2>
+    <p>${esc(r.summary)}</p>
+    <div class="bars">
+      <div>Control <b>${r.control}</b>/100<div class="bar"><div style="width:${r.control}%;background:${color(r.control)}"></div></div></div>
+      <div>Trust <b>${r.trust}</b>/100<div class="bar"><div style="width:${r.trust}%;background:${color(r.trust, true)}"></div></div></div>
+    </div>
+    ${r.reasons.length ? "<ul>" + r.reasons.map((x) => `<li>${esc(x)}</li>`).join("") + "</ul>" : "<p>No red flags found.</p>"}
+    <p class="muted">${f.holders.toLocaleString()} holders · issuer ${f.ageDays ?? "?"} days old · ${f.hasLiquidity ? "has liquidity" : "no liquidity"} · domain ${esc(f.homeDomain ?? "none")}</p>
+    ${onchain}
+  </div>`;
+}
+
+$("f").addEventListener("submit", (e) => { e.preventDefault(); scan($("code").value.trim(), $("issuer").value.trim(), $("network").value); });
+document.querySelectorAll(".examples a").forEach((a) => a.addEventListener("click", () => {
+  $("code").value = a.dataset.c; $("issuer").value = a.dataset.i; $("network").value = a.dataset.n; scan(a.dataset.c, a.dataset.i, a.dataset.n);
+}));
+</script>
+</body>
+</html>

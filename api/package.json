@@ -1,0 +1,23 @@
+{
+  "name": "stellar-asset-radar",
+  "version": "0.1.0",
+  "description": "Issuer-risk scanner for Stellar assets, with an on-chain verdict registry and an x402 paid API for agents",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "demo:setup": "node scripts/demo-setup.js",
+    "demo:vault": "node scripts/demo-vault.js",
+    "scan": "node src/cli.js",
+    "agent": "node scripts/agent-pay.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0",
+    "@x402/core": "^2.34.0",
+    "@x402/express": "^2.34.0",
+    "@x402/fetch": "^2.34.0",
+    "@x402/stellar": "^2.34.0",
+    "express": "^5.3.0"
+  },
+  "type": "module"
+}

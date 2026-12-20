@@ -1,0 +1,16 @@
+[package]
+name = "guarded_vault"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["lib", "cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+radar_registry = { path = "../radar_registry" }
+soroban-sdk = { workspace = true, features = ["testutils"] }

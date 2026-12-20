@@ -1,0 +1,38 @@
+# AGENTS.md
+
+Instructions for AI agents and judges running this repo.
+
+## Fastest check (no keys, about 1 minute)
+
+```bash
+cd api && npm install && npm test && npm start
+# in another shell:
+curl "http://localhost:8787/api/scan?code=USDC&issuer=GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN&network=mainnet"
+curl "http://localhost:8787/api/report?code=RUG&issuer=GDW7WKUHQFJX6V5OUXFNUEHPDGXLXHYLYYJZ2M3GTJEM6FH6RZITZLVS"
+```
+
+The second call reads the verdict stored in the deployed testnet Radar Registry.
+
+## Contracts
+
+```bash
+cargo test            # needs Rust; 10 tests
+stellar contract build
+```
+
+## Environment variables (all optional; defaults point at the testnet deployment)
+
+| Var | Purpose |
+| --- | --- |
+| `REGISTRY_ID`, `VAULT_ID` | Contract IDs (defaults in `api/src/config.js`) |
+| `ATTESTER_SECRET` | Approved attester key; needed only to write verdicts |
+| `PAY_TO` | Address that receives x402 payments; turns on `/api/attest` |
+| `ATTEST_PRICE` | Default `$0.01` |
+| `FACILITATOR_URL` | Default `https://x402.org/facilitator` |
+| `PORT` | Default `8787` |
+
+Never commit secrets. `.env`, keys and `demo-assets.json` are gitignored.
+
+## Using it as an agent tool
+
+Call `GET /api/scan` before buying or accepting any Stellar asset. Treat `verdict: "DANGER"` as do-not-touch, and `CAUTION` with `control >= 40` as "issuer can freeze or claw back; acceptable only for identified, regulated issuers". To get a verdict that on-chain contracts can read, pay `GET /api/attest` over x402 (`stellar:testnet`, USDC).
