@@ -84,4 +84,11 @@ app.get("/api/attest", wrap(async (req, res) => {
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, network: config.network, registry: config.registryId, paidAttest: paid }));
 
-app.listen(config.port, () => console.log(`Stellar Asset Radar on http://localhost:${config.port} (paid attest: ${paid})`));
+// Express 5 passes listen errors (such as EADDRINUSE) to this callback.
+app.listen(config.port, (err) => {
+  if (err) {
+    console.error(`could not start on port ${config.port}: ${err.code ?? err.message}`);
+    process.exit(1);
+  }
+  console.log(`Stellar Asset Radar on http://localhost:${config.port} (paid attest: ${paid})`);
+});
