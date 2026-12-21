@@ -2,7 +2,17 @@
 
 Instructions for AI agents and judges running this repo.
 
-## Fastest check (no keys, about 1 minute)
+## Zero-install check
+
+The scanner, UI and free API run at https://stellar-asset-radar.onrender.com (free host, may take ~1 minute to wake):
+
+```bash
+curl "https://stellar-asset-radar.onrender.com/api/report?code=RUG&issuer=GDW7WKUHQFJX6V5OUXFNUEHPDGXLXHYLYYJZ2M3GTJEM6FH6RZITZLVS"
+```
+
+The paid `/api/attest` endpoint is off on the hosted copy (no keys are stored there); run it locally as in the README.
+
+## Fastest local check (no keys, about 1 minute)
 
 ```bash
 cd api && npm install && npm test && npm start    # Node 22.12+

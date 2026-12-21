@@ -121,7 +121,6 @@ app.get("/api/attest", wrap(async (req, res) => {
   res.json({ ...result, onchain: { registry: config.registryId, assetContract: assetId, tx: hash, explorer: explorer(hash) } });
 }));
 
-app.get("/api/whoami-tmp", (req, res) => res.json({ ip: req.ip, ips: req.ips, xff: req.get("x-forwarded-for"), cf: req.get("cf-connecting-ip"), tci: req.get("true-client-ip") }));
 app.get("/api/health", (_req, res) => res.json({ ok: true, network: config.network, registry: config.registryId, paidAttest: paid }));
 
 // Express 5 passes listen errors (such as EADDRINUSE) to this callback.
