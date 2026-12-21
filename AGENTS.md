@@ -5,7 +5,7 @@ Instructions for AI agents and judges running this repo.
 ## Fastest check (no keys, about 1 minute)
 
 ```bash
-cd api && npm install && npm test && npm start
+cd api && npm install && npm test && npm start    # Node 22.12+
 # in another shell:
 curl "http://localhost:8787/api/scan?code=USDC&issuer=GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN&network=mainnet"
 curl "http://localhost:8787/api/report?code=RUG&issuer=GDW7WKUHQFJX6V5OUXFNUEHPDGXLXHYLYYJZ2M3GTJEM6FH6RZITZLVS"
@@ -16,7 +16,7 @@ The second call reads the verdict stored in the deployed testnet Radar Registry.
 ## Contracts
 
 ```bash
-cargo test            # needs Rust; 12 tests
+cargo test            # needs Rust; 14 tests
 stellar contract build
 ```
 
@@ -30,6 +30,10 @@ stellar contract build
 | `ATTEST_PRICE` | Default `$0.01` |
 | `FACILITATOR_URL` | Default `https://x402.org/facilitator` |
 | `PORT` | Default `8787` |
+| `NETWORK` | `testnet` (default) or `mainnet` for the registry; the paid endpoint is testnet only |
+| `MAINNET_RPC_URL` | Soroban RPC URL, required when `NETWORK=mainnet` |
+| `READ_AS` | Any funded account, used as the source for read-only simulations |
+| `TRUST_PROXY` | Express `trust proxy` hop count when running behind a proxy (default `0`), so rate limits see the real client IP |
 
 Never commit secrets. `.env`, keys and `demo-assets.json` are gitignored.
 

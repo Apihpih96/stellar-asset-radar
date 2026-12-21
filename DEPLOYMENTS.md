@@ -1,26 +1,26 @@
 # Testnet deployments
 
-Current deployment (2026-12-21, after the audit fixes: TTL extension, attester revocation voids verdicts). An earlier deployment from the same day is superseded.
+Current deployment (2026-12-21, after the second audit: attester entry TTL kept alive, empty vault balances removed, vault `max_age` 518400 ledgers, about 30 days, so the demo verdicts stay valid through judging). Earlier deployments are superseded.
 
 | Item | Value |
 | --- | --- |
 | Network | Stellar testnet |
-| Radar Registry | `CB63QJOS42BMYZLEPVWKSZDGRCDAJIPT6EBEJ43MELFOD6UXXITZL3W6` |
-| Guarded Vault | `CCVUJNIQICZWL6JJZQXZPCVEJQHUXB6OE3PZWDBZQS2HW3NRXN32DZZO` |
+| Radar Registry | `CA2EX33FGC4D55L4BKJLX7CH7GS5FDBCMQE3DJU5BICB3WBOSMGP3N2A` |
+| Guarded Vault | `CCIFRVEFT7IBDFCCDQCHV53W6ICYDSHZ6HAZMYSFDMTOLPNFGDS6HMWR` |
 | Registry admin | `GD2DLAR5YDGHXICUYEWM6GJMN3QLDYUIX6CCV545XCKQFJ7SZIKDGOU4` |
 | Approved attester | `GCHKEZHBUGRJ5AL4QF7WXRUFEG6SW6UYKYI6SS3J5MPCBPBEBCRY3F6G` |
 
 | Step | Transaction |
 | --- | --- |
-| Deploy registry (create contract) | [1426bad8…](https://stellar.expert/explorer/testnet/tx/1426bad8ed80a43b8983562da0f69b5e78b67b56c6d02cdb9fc06c2704da776d) |
-| Deploy vault | [e5cecb50…](https://stellar.expert/explorer/testnet/tx/e5cecb504532e2df88dd36533224f59a40d183614acdb4e224a7c7809970cfc9) |
-| Approve attester | [4c4d0c60…](https://stellar.expert/explorer/testnet/tx/4c4d0c604646e0a474df2fcbacb00f2a2e13f56b3dd1f61917cd8e184f21fe5f) |
-| Write GOOD verdict (CAUTION) | [47e8c925…](https://stellar.expert/explorer/testnet/tx/47e8c92500d20fc75d80e4e12089119e7f16f4b88756bd4ceba5265af4ac6343) |
-| Write RUG verdict (DANGER) | [a3c0710c…](https://stellar.expert/explorer/testnet/tx/a3c0710cb2537fbab2320fa33b43149e8775509214d97aa9039975e834a5e7fe) |
-| GOOD deposit into the vault | [b1e2428b…](https://stellar.expert/explorer/testnet/tx/b1e2428b3934c1a4369aea89b3d5ee605ca4aff24807fede253fd4b7b6438208) |
-| RUG clawback of 200 from the user | [40a56183…](https://stellar.expert/explorer/testnet/tx/40a561836943fa9a3afc0f45f46ad3f02d3e637d4af3a2c47d0e0167ed243389) |
-| x402 payment, 0.01 USDC | [0b864e7a…](https://stellar.expert/explorer/testnet/tx/0b864e7afbe9fa100e59eb968a5bebeab2493c19a1a1f5480cb0e3f22fdbab92) |
-| Verdict written after the x402 payment | [8022cc7f…](https://stellar.expert/explorer/testnet/tx/8022cc7f2d9eae0bd54280bd54118e2d0456b37c5db2150df02da6b73a685c62) |
+| Deploy registry (create contract) | [8ec6126c…](https://stellar.expert/explorer/testnet/tx/8ec6126c1883c993aa420eb2980b050722dede69b6c2df058837b34b1c262f6e) |
+| Deploy vault | [69d61ee3…](https://stellar.expert/explorer/testnet/tx/69d61ee36f7bcc233eb934c051d0ed830cd76404afa4320d6c4a2dbddb38389c) |
+| Approve attester | [2d6502a9…](https://stellar.expert/explorer/testnet/tx/2d6502a919a6a80678308c6d876e07946813c072bd628f14edd1e349c37f6352) |
+| Write GOOD verdict (CAUTION) | [95758aaf…](https://stellar.expert/explorer/testnet/tx/95758aaf93d4c5606d301be7b8012cba67a13dd8279872863a82a91aa4d1f78c) |
+| Write RUG verdict (DANGER) | [85d45a3e…](https://stellar.expert/explorer/testnet/tx/85d45a3ee2ba6c248ab15b58c74c2437e00f3d924a0fb4698ef923ffd83d8b81) |
+| GOOD deposit into the vault | [fe36655c…](https://stellar.expert/explorer/testnet/tx/fe36655c203c2b4f2b0af7f568242a3a2adb8b22b78c80ba451b4333979331a0) |
+| RUG clawback of 200 from the user | [689af8b1…](https://stellar.expert/explorer/testnet/tx/689af8b1db7753c458dd64a0c2cf608937efe4fb61284ec2bd0be5433efdd763) |
+| x402 payment, 0.01 USDC | [bcd53cfb…](https://stellar.expert/explorer/testnet/tx/bcd53cfbe9fc5260e019f4ce3a59dcca9340c862072b69069209a402600e05cf) |
+| Verdict written after the x402 payment | [e4e57ebd…](https://stellar.expert/explorer/testnet/tx/e4e57ebd0c479ea58089f2eca913f8719fbf8ca0c5f18317f985f642db52825c) |
 
 ## Demo assets
 

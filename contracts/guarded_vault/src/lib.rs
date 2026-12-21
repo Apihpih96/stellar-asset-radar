@@ -23,6 +23,10 @@ fn bump_instance(env: &Env) {
 }
 
 fn save_balance(env: &Env, key: &DataKey, bal: i128) {
+    if bal == 0 {
+        env.storage().persistent().remove(key);
+        return;
+    }
     env.storage().persistent().set(key, &bal);
     env.storage()
         .persistent()
@@ -71,7 +75,7 @@ pub struct GuardedVault;
 
 #[contractimpl]
 impl GuardedVault {
-    /// `max_age` is how many ledgers old a verdict may be (17280 = about one day).
+    /// `max_age` is how many ledgers old a verdict may be (17280 = about one day, 518400 = about 30 days).
     pub fn __constructor(env: Env, registry: Address, max_age: u32) {
         env.storage().instance().set(&DataKey::Registry, &registry);
         env.storage().instance().set(&DataKey::MaxAge, &max_age);

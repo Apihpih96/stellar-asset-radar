@@ -133,6 +133,12 @@ impl RadarRegistry {
             return Err(Error::ScoreOutOfRange);
         }
         bump_instance(&env);
+        // Keep the attester's approval alive too: is_safe reads it on every vault deposit.
+        env.storage().persistent().extend_ttl(
+            &DataKey::Attester(attester.clone()),
+            TTL_THRESHOLD,
+            TTL_EXTEND,
+        );
         let report = Report {
             control,
             trust,

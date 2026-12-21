@@ -42,26 +42,26 @@ Everything below is live and verifiable. Full list in [DEPLOYMENTS.md](DEPLOYMEN
 
 | Item | Address or transaction |
 | --- | --- |
-| Radar Registry | [`CB63QJOS42BMYZLEPVWKSZDGRCDAJIPT6EBEJ43MELFOD6UXXITZL3W6`](https://stellar.expert/explorer/testnet/contract/CB63QJOS42BMYZLEPVWKSZDGRCDAJIPT6EBEJ43MELFOD6UXXITZL3W6) |
-| Guarded Vault | [`CCVUJNIQICZWL6JJZQXZPCVEJQHUXB6OE3PZWDBZQS2HW3NRXN32DZZO`](https://stellar.expert/explorer/testnet/contract/CCVUJNIQICZWL6JJZQXZPCVEJQHUXB6OE3PZWDBZQS2HW3NRXN32DZZO) |
-| GOOD verdict written (CAUTION) | [47e8c925…](https://stellar.expert/explorer/testnet/tx/47e8c92500d20fc75d80e4e12089119e7f16f4b88756bd4ceba5265af4ac6343) |
-| RUG verdict written (DANGER) | [a3c0710c…](https://stellar.expert/explorer/testnet/tx/a3c0710cb2537fbab2320fa33b43149e8775509214d97aa9039975e834a5e7fe) |
-| GOOD deposit accepted by the vault | [b1e2428b…](https://stellar.expert/explorer/testnet/tx/b1e2428b3934c1a4369aea89b3d5ee605ca4aff24807fede253fd4b7b6438208) |
+| Radar Registry | [`CA2EX33FGC4D55L4BKJLX7CH7GS5FDBCMQE3DJU5BICB3WBOSMGP3N2A`](https://stellar.expert/explorer/testnet/contract/CA2EX33FGC4D55L4BKJLX7CH7GS5FDBCMQE3DJU5BICB3WBOSMGP3N2A) |
+| Guarded Vault | [`CCIFRVEFT7IBDFCCDQCHV53W6ICYDSHZ6HAZMYSFDMTOLPNFGDS6HMWR`](https://stellar.expert/explorer/testnet/contract/CCIFRVEFT7IBDFCCDQCHV53W6ICYDSHZ6HAZMYSFDMTOLPNFGDS6HMWR) |
+| GOOD verdict written (CAUTION) | [95758aaf…](https://stellar.expert/explorer/testnet/tx/95758aaf93d4c5606d301be7b8012cba67a13dd8279872863a82a91aa4d1f78c) |
+| RUG verdict written (DANGER) | [85d45a3e…](https://stellar.expert/explorer/testnet/tx/85d45a3ee2ba6c248ab15b58c74c2437e00f3d924a0fb4698ef923ffd83d8b81) |
+| GOOD deposit accepted by the vault | [fe36655c…](https://stellar.expert/explorer/testnet/tx/fe36655c203c2b4f2b0af7f568242a3a2adb8b22b78c80ba451b4333979331a0) |
 | RUG deposit refused | `Error(Contract, #1) UnsafeAsset` during simulation, so it never reaches the ledger |
-| RUG issuer claws back 200 RUG from the user | [40a56183…](https://stellar.expert/explorer/testnet/tx/40a561836943fa9a3afc0f45f46ad3f02d3e637d4af3a2c47d0e0167ed243389) |
-| Agent pays 0.01 USDC over x402 | [0b864e7a…](https://stellar.expert/explorer/testnet/tx/0b864e7afbe9fa100e59eb968a5bebeab2493c19a1a1f5480cb0e3f22fdbab92) |
-| …and gets the verdict written on-chain | [8022cc7f…](https://stellar.expert/explorer/testnet/tx/8022cc7f2d9eae0bd54280bd54118e2d0456b37c5db2150df02da6b73a685c62) |
+| RUG issuer claws back 200 RUG from the user | [689af8b1…](https://stellar.expert/explorer/testnet/tx/689af8b1db7753c458dd64a0c2cf608937efe4fb61284ec2bd0be5433efdd763) |
+| Agent pays 0.01 USDC over x402 | [bcd53cfb…](https://stellar.expert/explorer/testnet/tx/bcd53cfbe9fc5260e019f4ce3a59dcca9340c862072b69069209a402600e05cf) |
+| …and gets the verdict written on-chain | [e4e57ebd…](https://stellar.expert/explorer/testnet/tx/e4e57ebd0c479ea58089f2eca913f8719fbf8ca0c5f18317f985f642db52825c) |
 
 ## How to run
 
-You need Node 20+ (22 tested). For the contracts you also need Rust with the `wasm32v1-none` target and the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) (v23+, 30.1.0 tested).
+You need Node 22.12+ (the Stellar and x402 SDKs require it). For the contracts you also need Rust with the `wasm32v1-none` target and the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) (v23+, 30.1.0 tested).
 
 ### 1. Scanner and web UI (no keys needed)
 
 ```bash
 cd api
 npm install
-npm test                 # 11 scanner tests, no network
+npm test                 # 15 scanner tests, no network
 npm start                # http://localhost:8787
 ```
 
@@ -77,7 +77,7 @@ The free endpoints read the deployed testnet registry, so `GET /api/report?code=
 ### 2. Contracts
 
 ```bash
-cargo test                       # 12 tests: registry (8) + guarded vault (4)
+cargo test                       # 14 tests: registry (10) + guarded vault (4)
 stellar contract build           # builds both .wasm files
 ```
 
@@ -89,7 +89,7 @@ stellar keys generate attester --network testnet --fund
 REG=$(stellar contract deploy --wasm target/wasm32v1-none/release/radar_registry.wasm \
       --source admin --network testnet -- --admin $(stellar keys address admin))
 stellar contract deploy --wasm target/wasm32v1-none/release/guarded_vault.wasm \
-      --source admin --network testnet -- --registry $REG --max_age 17280
+      --source admin --network testnet -- --registry $REG --max_age 518400   # verdicts stay valid ~30 days
 stellar contract invoke --id $REG --source admin --network testnet -- \
       set_attester --attester $(stellar keys address attester) --enabled true
 ```
@@ -98,25 +98,29 @@ Then set `REGISTRY_ID` and `VAULT_ID` for the API (see `.env.example`).
 
 ### 3. Full demo: on-chain verdicts, guarded vault, clawback, x402
 
+Writing verdicts needs an attester your registry approves, so this part runs against **your own deployment from step 2**. Put its `REGISTRY_ID` and `VAULT_ID` in `api/.env` first (copy `.env.example`). The deployed demo's results are linked in the table above, and `/api/report` reads its verdicts without any keys.
+
 ```bash
 cd api
 export DEMO_USER_SECRET=S...       # a funded testnet account
-npm run demo:setup                 # creates GOOD (no powers, locked issuer) and RUG (revocable + clawback)
-for c in GOOD RUG; do stellar contract asset deploy --asset $c:<ISSUER> --source admin --network testnet; done
+npm run demo:setup                 # creates GOOD (no powers, locked issuer) and RUG (revocable + clawback), writes demo-assets.json
+# each asset has its own issuer, so read both from demo-assets.json
+for a in $(node -e 'const d=require("./demo-assets.json");for(const[c,v]of Object.entries(d.assets))console.log(c+":"+v.issuer)'); do
+  stellar contract asset deploy --asset $a --source admin --network testnet
+done
 
-export ATTESTER_SECRET=S...        # an approved attester
-node src/cli.js GOOD <ISSUER> testnet --attest
-node src/cli.js RUG  <ISSUER> testnet --attest
+export ATTESTER_SECRET=S...        # the attester you approved in step 2
+for c in GOOD RUG; do node src/cli.js $c $(node -p "require('./demo-assets.json').assets.$c.issuer") testnet --attest; done
 npm run demo:vault                 # GOOD accepted, RUG refused, then RUG is clawed back
 
 export PAY_TO=G...                 # receives x402 payments, needs a USDC trustline
 npm start &
 export AGENT_SECRET=S...           # the paying agent
 node scripts/get-test-usdc.js      # swaps 50 test XLM for test USDC
-npm run agent -- RUG <ISSUER>      # HTTP 402, pays 0.01 USDC, HTTP 200 + on-chain verdict
+npm run agent -- RUG $(node -p "require('./demo-assets.json').assets.RUG.issuer")   # HTTP 402, pays 0.01 USDC, HTTP 200 + on-chain verdict
 ```
 
-Expected `demo:vault` output:
+Expected `demo:vault` output (balances are in stroops, so 100 tokens shows as 1000000000):
 
 ```
 GOOD: deposited, vault balance 1000000000 -> https://stellar.expert/explorer/testnet/tx/…
@@ -162,17 +166,20 @@ Events: `Attested { asset, verdict, control, trust }`, `AttesterSet`, `Deposited
 | 8 | Issuer not locked and flags not immutable |
 | 16 | No home domain |
 | 32 | Home domain's stellar.toml does not list the asset |
-| 64 | No order book or pool liquidity |
-| 128 | Issuer account less than 7 days old |
+| 64 | No real liquidity: no pool and under 100 XLM of bids on the XLM book |
+| 128 | Issuer account less than 7 days old (age comes from the account's sequence number; if Horizon can't be read the flag is left off and the scan is marked incomplete) |
 | 256 | Fewer than 10 holders |
 
 ## Security and robustness
 
 - **Removing an attester voids its verdicts.** `is_safe` checks that the verdict's attester is still approved, so a leaked scanner key can be shut off in one call.
 - **Withdrawals never depend on the registry.** A token that turns DANGER stops new deposits but never traps funds.
-- **Storage stays alive.** The contract instances, verdicts and vault balances extend their TTL on every write.
+- **Storage stays alive.** The contract instances, verdicts, attester approvals and vault balances extend their TTL on every write. Empty vault balances are removed.
 - **No SSRF through `home_domain`.** The issuer controls that field, so the server only fetches `stellar.toml` from public hostnames (no IP literals, no names that resolve to private or loopback addresses, redirects re-checked, 100 KB cap).
 - **You don't pay for failures.** If a paid `/api/attest` call fails (unknown asset, registry error), the x402 payment is not settled.
+- **One payment, one write.** A signed x402 payment can't be replayed: the server refuses a payment payload it has already seen, and on-chain writes are queued so parallel calls don't collide on the attester's sequence number.
+- **No half-scans on-chain.** If Horizon fails mid-scan, age and liquidity are reported as unknown instead of guessed, and such a scan is never written to the registry.
+- **Thresholds match Stellar's rules.** Freezing needs the issuer's LOW threshold, clawback and flag changes need MEDIUM. A power only counts if the issuer can still sign it.
 - **Free endpoints are rate-limited** (30 a minute per IP) and identical scans are cached for 60 seconds.
 
 ## Honest limits
@@ -181,7 +188,9 @@ Events: `Attested { asset, verdict, control, trust }`, `AttesterSet`, `Deposited
 - **One trusted attester.** The admin approves scanner keys. A production version would use several independent attesters and a quorum.
 - **Clawback nuance.** Clawback only applies to trustlines created while the flag was on. Radar reports the issuer's current flags and doesn't check each holder's trustline yet.
 - **Holder concentration isn't scored yet.** Horizon has no "top holders" endpoint, so it needs an indexer.
+- **Trust signals can be staged by a patient issuer.** A domain, a toml and trustlines are cheap, so clawback is DANGER unless the issuer is also listed in its own toml, at least 90 days old and has 100+ holders. Holder counts include zero-balance trustlines, and a pool the issuer seeded itself still counts as liquidity.
 - **The scoring weights are hand-set** and documented in `score()`. They're a starting point, not a model.
+- **x402 settles after the write.** The facilitator settles once the verdict is on-chain; if settlement then fails, that one write was free. Replays are refused, so it can't be repeated.
 - The x402 payment goes through the public x402.org facilitator, which supports `stellar:testnet` with sponsored fees.
 
 ## Repo layout

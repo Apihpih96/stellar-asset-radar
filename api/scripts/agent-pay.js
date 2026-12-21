@@ -20,7 +20,7 @@ const payFetch = wrapFetchWithPaymentFromConfig(fetch, {
   schemes: [{ network: "stellar:testnet", client: new ExactStellarScheme(signer) }],
 });
 
-const url = `${base}/api/attest?code=${code}&issuer=${issuer}`;
+const url = `${base}/api/attest?code=${encodeURIComponent(code)}&issuer=${encodeURIComponent(issuer)}`;
 const unpaid = await fetch(url);
 console.log(`without payment: HTTP ${unpaid.status}`);
 const res = await payFetch(url);

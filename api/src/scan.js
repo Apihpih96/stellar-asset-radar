@@ -23,6 +23,26 @@ export const FLAG = {
 };
 
 const DAY = 86_400_000;
+const MIN_BID_DEPTH_XLM = 100;
+// Ledgers close every 5 to 6 seconds; 5 s makes an estimated age err on the young (cautious) side.
+const LEDGER_SECONDS_LOW = 5;
+
+/**
+ * An account's starting sequence number is (creation ledger << 32), so the creation ledger can be
+ * read from the account itself, with no dependence on how much history Horizon keeps.
+ * bump_sequence can only move it forward, which makes the account look younger (cautious).
+ */
+async function issuerAgeDays(base, account, root, fetchImpl) {
+  if (!root?.history_latest_ledger || account.sequence == null) return null;
+  const createdLedger = Number(BigInt(account.sequence) >> 32n);
+  const latest = Number(root.history_latest_ledger);
+  if (createdLedger >= latest) return 0;
+  if (createdLedger >= Number(root.history_elder_ledger ?? Infinity)) {
+    const ledger = await getJsonOptional(`${base}/ledgers/${createdLedger}`, fetchImpl);
+    if (ledger?.closed_at) return Math.max(0, Math.floor((Date.now() - Date.parse(ledger.closed_at)) / DAY));
+  }
+  return Math.floor(((latest - createdLedger) * LEDGER_SECONDS_LOW * 1000) / DAY);
+}
 
 async function getJson(url, fetchImpl) {
   const res = await fetchImpl(url, { headers: { accept: "application/json" } });
@@ -42,16 +62,23 @@ async function getJsonOptional(url, fetchImpl) {
 
 const MAX_TOML_BYTES = 100_000;
 
-/** True for loopback, private, link-local, CGNAT and other non-public addresses. */
+/** True for any address that is not public unicast (loopback, private, link-local, CGNAT, docs, NAT64...). */
 export function isPrivateIp(ip) {
   if (isIP(ip) === 6) {
     const v = ip.toLowerCase();
-    if (v.startsWith("::ffff:")) return isPrivateIp(v.slice(7));
-    return v === "::1" || v === "::" || /^(fc|fd|fe8|fe9|fea|feb)/.test(v);
+    const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (mapped) return isPrivateIp(mapped[1]);
+    // Only global unicast (2000::/3) is public, minus 6to4, Teredo, documentation and NAT64 ranges.
+    const first = parseInt(v.split(":")[0] || "0", 16);
+    if (first < 0x2000 || first > 0x3fff) return true;
+    return /^(2002:|2001:db8:|2001:0?:|2001::)/.test(v);
   }
-  const [a, b] = ip.split(".").map(Number);
+  if (isIP(ip) !== 4) return true;
+  const [a, b, c] = ip.split(".").map(Number);
   return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224 ||
+    (a === 192 && b === 0 && (c === 0 || c === 2)) || (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113);
 }
 
 /**
@@ -66,6 +93,28 @@ export async function isSafePublicHost(host, resolve = lookup) {
   } catch {
     return false;
   }
+}
+
+/** Read a response body, giving up (null) once it passes `max` bytes instead of buffering it all. */
+async function readCapped(res, max) {
+  const reader = res.body?.getReader?.();
+  if (!reader) {
+    const text = await res.text();
+    return text.length > max ? null : text;
+  }
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 /** Fetch the toml, following at most 2 redirects and re-checking each hop's host. */
@@ -83,8 +132,7 @@ async function getToml(domain, fetchImpl, resolveHost, timeoutMs = 6000) {
         continue;
       }
       if (!res.ok) return null;
-      const text = await res.text();
-      return text.length > MAX_TOML_BYTES ? null : text;
+      return await readCapped(res, MAX_TOML_BYTES);
     }
     return null;
   } catch {
@@ -101,7 +149,7 @@ const tomlValue = (body, key) =>
 export function parseTomlCurrencies(toml) {
   if (!toml) return [];
   const out = [];
-  for (const block of toml.split(/^\s*\[\[CURRENCIES\]\]\s*$/m).slice(1)) {
+  for (const block of toml.split(/^\s*\[\[\s*CURRENCIES\s*\]\]\s*$/m).slice(1)) {
     const body = block.split(/^\s*\[/m)[0];
     const code = tomlValue(body, "code");
     const issuer = tomlValue(body, "issuer");
@@ -112,7 +160,7 @@ export function parseTomlCurrencies(toml) {
 
 export function orgName(toml) {
   if (!toml) return null;
-  const doc = toml.split(/^\s*\[DOCUMENTATION\]\s*$/m)[1]?.split(/^\s*\[/m)[0] ?? toml;
+  const doc = toml.split(/^\s*\[\s*DOCUMENTATION\s*\]\s*$/m)[1]?.split(/^\s*\[/m)[0] ?? toml;
   return tomlValue(doc, "ORG_NAME") ?? null;
 }
 
@@ -122,13 +170,22 @@ function assetParams(prefix, code, issuer) {
 }
 
 /**
- * Can the issuer no longer change its flags? Changing flags needs a set_options operation, which
- * needs the HIGH threshold, so the issuer is locked when all its signer weight is below it.
+ * What can the issuer account still sign? Thresholds per Stellar's operation table:
+ *  - freezing a holder (set_trust_line_flags, allow_trust) needs LOW
+ *  - clawback and changing the asset flags (set_options SetFlags) need MEDIUM
+ * An issuer whose total signer weight is below a threshold can no longer do those operations.
  */
-export function issuerLocked(account) {
-  const high = Math.max(account.thresholds?.high_threshold ?? 0, 1);
+export function issuerPowers(account) {
+  const t = account.thresholds ?? {};
   const total = (account.signers ?? []).reduce((s, x) => s + x.weight, 0);
-  return total < high;
+  const low = Math.max(t.low_threshold ?? 0, 1);
+  const med = Math.max(t.med_threshold ?? 0, 1);
+  return { canFreeze: total >= low, canClawback: total >= med, canChangeFlags: total >= med };
+}
+
+/** True when the issuer can no longer change its flags (signer weight below the MEDIUM threshold). */
+export function issuerLocked(account) {
+  return !issuerPowers(account).canChangeFlags;
 }
 
 /** Pure scoring step, kept separate so it can be unit tested without the network. */
@@ -138,16 +195,19 @@ export function score(f) {
   let flags = 0;
   const reasons = [];
 
-  if (f.clawback) {
+  // A flag only counts when the issuer can still sign the operation that uses it.
+  const clawback = f.clawback && f.canClawback !== false;
+  const revocable = f.revocable && f.canFreeze !== false;
+  if (clawback) {
     control += 45;
     flags |= FLAG.CLAWBACK;
     reasons.push("Clawback is on: the issuer can take tokens back out of holders' accounts.");
-  }
-  if (f.revocable) {
+  } else if (f.clawback) reasons.push("Clawback flag is on, but the issuer account can no longer sign a clawback.");
+  if (revocable) {
     control += 30;
     flags |= FLAG.REVOCABLE;
     reasons.push("Authorization is revocable: the issuer can freeze any holder's balance.");
-  }
+  } else if (f.revocable) reasons.push("Revocable flag is on, but the issuer account can no longer sign a freeze.");
   if (f.authRequired) {
     control += 10;
     flags |= FLAG.AUTH_REQUIRED;
@@ -177,13 +237,15 @@ export function score(f) {
     flags |= FLAG.FEW_HOLDERS;
     reasons.push(f.holders === 1 ? "Only 1 account holds it." : `Only ${f.holders} accounts hold it.`);
   }
-  if (f.hasLiquidity) trust += 20;
+  if (f.hasLiquidity === true) trust += 20;
+  else if (f.hasLiquidity == null) reasons.push("Liquidity unknown: Horizon's order book could not be read.");
   else {
     flags |= FLAG.NO_LIQUIDITY;
-    reasons.push("No order book or pool liquidity: you may not be able to sell.");
+    reasons.push("No real order book or pool liquidity: you may not be able to sell.");
   }
   if (f.ageDays != null && f.ageDays >= 90) trust += 20;
   else if (f.ageDays != null && f.ageDays >= 7) trust += 10;
+  else if (f.ageDays == null) reasons.push("Issuer age unknown: Horizon could not be read.");
   else {
     flags |= FLAG.NEW_ISSUER;
     reasons.push("Issuer account is less than a week old.");
@@ -192,12 +254,19 @@ export function score(f) {
   control = Math.min(control, 100);
   trust = Math.min(trust, 100);
 
+  // Clawback is the one power that takes tokens you already hold. Trust points alone can be bought
+  // cheaply (a domain, a toml, a few trustlines), so clawback needs the slow, costly evidence too:
+  // listed in its own toml, at least 90 days old and at least 100 holders.
+  const establishedIssuer = f.listedInToml && f.ageDays != null && f.ageDays >= 90 && f.holders >= 100;
+
   let verdict = "LOW";
-  if (control >= 40 && trust < 50) verdict = "DANGER";
+  if ((control >= 40 && trust < 50) || (clawback && !establishedIssuer)) verdict = "DANGER";
   else if (control >= 40 || trust < 40) verdict = "CAUTION";
 
   let summary;
-  if (verdict === "DANGER")
+  if (verdict === "DANGER" && trust >= 50)
+    summary = "Issuer can claw back your tokens and isn't an established, publicly listed issuer yet.";
+  else if (verdict === "DANGER")
     summary = "Issuer can freeze or claw back your tokens and there is little public evidence behind it.";
   else if (verdict === "CAUTION" && control >= 40)
     summary = "Issuer keeps strong powers over balances, but is publicly identified. Typical for regulated assets.";
@@ -205,21 +274,22 @@ export function score(f) {
     summary = "Issuer has few powers over balances, but little public evidence. Check before you buy.";
   else summary = "Issuer has limited power over balances and solid public evidence.";
 
-  return { control, trust, flags, verdict, summary, reasons };
+  const incomplete = f.hasLiquidity == null || f.ageDays == null;
+  return { control, trust, flags, verdict, summary, reasons, incomplete };
 }
 
 /** Scan one asset. `fetchImpl` is injectable for tests. */
 export async function scanAsset({ code, issuer, network = "mainnet", fetchImpl = fetch, resolveHost }) {
   if (!/^[a-zA-Z0-9]{1,12}$/.test(code ?? "")) throw new Error("bad asset code");
   if (!/^G[A-Z2-7]{55}$/.test(issuer ?? "")) throw new Error("bad issuer address");
+  if (!Object.hasOwn(HORIZON, network)) throw new Error("network must be testnet or mainnet");
   const base = HORIZON[network];
-  if (!base) throw new Error("network must be testnet or mainnet");
 
-  const [assets, account, firstOps, book] = await Promise.all([
+  const [assets, account, root, book] = await Promise.all([
     getJson(`${base}/assets?asset_code=${encodeURIComponent(code)}&asset_issuer=${issuer}`, fetchImpl),
     getJson(`${base}/accounts/${issuer}`, fetchImpl),
-    getJsonOptional(`${base}/accounts/${issuer}/operations?order=asc&limit=1`, fetchImpl),
-    getJsonOptional(`${base}/order_book?${assetParams("selling", code, issuer)}&buying_asset_type=native&limit=5`, fetchImpl),
+    getJsonOptional(`${base}/`, fetchImpl),
+    getJsonOptional(`${base}/order_book?${assetParams("selling", code, issuer)}&buying_asset_type=native&limit=20`, fetchImpl),
   ]);
   const asset = assets?._embedded?.records?.[0];
   if (!asset || !account) throw new Error("asset not found on " + network);
@@ -230,13 +300,14 @@ export async function scanAsset({ code, issuer, network = "mainnet", fetchImpl =
   const currencies = parseTomlCurrencies(toml);
   const listedInToml = currencies.some((c) => c.code === code && c.issuer === issuer);
 
-  // Public Horizon keeps about a year of history, so very old issuers show as roughly a year old.
-  // That is fine for scoring (anything past 90 days gets full marks).
-  const created = firstOps?._embedded?.records?.[0]?.created_at;
-  const ageDays = created ? Math.floor((Date.now() - Date.parse(created)) / DAY) : null;
+  const ageDays = await issuerAgeDays(base, account, root, fetchImpl);
   const holders = asset.accounts?.authorized ?? asset.num_accounts ?? 0;
   const poolAmount = Number(asset.liquidity_pools_amount ?? 0);
-  const hasLiquidity = poolAmount > 0 || ((book?.bids?.length ?? 0) > 0 && (book?.asks?.length ?? 0) > 0);
+  // Bids on the asset/XLM book are quoted in XLM. A few stroops of bids is dust, not a market.
+  const bidDepthXlm = (book?.bids ?? []).reduce((s, b) => s + Number(b.amount || 0), 0);
+  const hasLiquidity = book == null && poolAmount <= 0
+    ? null
+    : poolAmount > 0 || (bidDepthXlm >= MIN_BID_DEPTH_XLM && (book?.asks?.length ?? 0) > 0);
 
   const facts = {
     clawback: !!asset.flags?.auth_clawback_enabled,
@@ -244,6 +315,7 @@ export async function scanAsset({ code, issuer, network = "mainnet", fetchImpl =
     authRequired: !!asset.flags?.auth_required,
     immutable: !!asset.flags?.auth_immutable,
     locked: issuerLocked(account),
+    ...issuerPowers(account),
     homeDomain,
     listedInToml,
     tomlFound: toml != null,

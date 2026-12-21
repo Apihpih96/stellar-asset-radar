@@ -1,6 +1,6 @@
 #![cfg(test)]
 use super::*;
-use soroban_sdk::testutils::{Address as _, Ledger};
+use soroban_sdk::testutils::{storage::Persistent as _, Address as _, Ledger};
 
 fn setup() -> (Env, RadarRegistryClient<'static>, Address, Address) {
     let env = Env::default();
@@ -88,4 +88,27 @@ fn only_admin_can_set_attester() {
     assert!(client
         .try_set_attester(&Address::generate(&env), &true)
         .is_err());
+}
+
+#[test]
+fn attest_needs_the_attesters_signature() {
+    let (env, client, _admin, attester) = setup();
+    let asset = Address::generate(&env);
+    client.attest(&attester, &asset, &10, &80, &0, &Verdict::Low);
+    let auths = env.auths();
+    assert_eq!(auths.len(), 1);
+    assert_eq!(auths[0].0, attester);
+}
+
+#[test]
+fn attest_keeps_the_attester_entry_alive() {
+    let (env, client, _admin, attester) = setup();
+    let asset = Address::generate(&env);
+    // Move close to the attester entry's expiry, then attest: its TTL must be extended again.
+    env.ledger().with_mut(|l| l.sequence_number += 17_280 * 25);
+    client.attest(&attester, &asset, &10, &80, &0, &Verdict::Low);
+    let ttl = env.as_contract(&client.address, || {
+        env.storage().persistent().get_ttl(&DataKey::Attester(attester.clone()))
+    });
+    assert!(ttl >= 17_280 * 29, "attester ttl {ttl}");
 }

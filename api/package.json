@@ -11,6 +11,9 @@
     "agent": "node scripts/agent-pay.js"
   },
   "license": "MIT",
+  "engines": {
+    "node": ">=22.12"
+  },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0",
     "@x402/core": "^2.34.0",

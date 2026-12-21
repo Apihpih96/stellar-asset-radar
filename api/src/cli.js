@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Usage: node src/cli.js <CODE> <ISSUER> [--network testnet|mainnet] [--attest]
+import { config } from "./config.js";
 import { Asset, Keypair } from "@stellar/stellar-sdk";
 import { scanAsset } from "./scan.js";
 import { attest, PASSPHRASE, registryClient } from "./registry.js";
-import { config } from "./config.js";
 
-const args = process.argv.slice(2);
+// Accepts "testnet", "--network testnet" and "--network=testnet".
+const raw = process.argv.slice(2).flatMap((a) => (a.startsWith("--network=") ? ["--network", a.slice(10)] : [a]));
+const args = raw.filter((a) => a !== "--network");
 const [code, issuer] = args.filter((a) => !a.startsWith("--") && !["testnet", "mainnet"].includes(a));
-const network = args.includes("mainnet") ? "mainnet" : args.includes("testnet") ? "testnet" : "mainnet";
+const network = args.includes("testnet") ? "testnet" : "mainnet";
 if (!code || !issuer) {
   console.error("usage: node src/cli.js <CODE> <ISSUER> [--network testnet|mainnet] [--attest]");
   process.exit(1);
@@ -24,5 +26,5 @@ if (args.includes("--attest")) {
   const assetId = new Asset(code, issuer).contractId(PASSPHRASE[network]);
   const client = await registryClient({ contractId: config.registryId, secret: config.attesterSecret, network });
   const hash = await attest(client, Keypair.fromSecret(config.attesterSecret).publicKey(), assetId, r);
-  console.log(`  on-chain verdict written: https://stellar.expert/explorer/testnet/tx/${hash}`);
+  console.log(`  on-chain verdict written: https://stellar.expert/explorer/${network === "mainnet" ? "public" : "testnet"}/tx/${hash}`);
 }
