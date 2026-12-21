@@ -1,0 +1,16 @@
+# One-click deploy of the scanner, web UI and free API on Render (free plan).
+# The paid x402 endpoint stays off here: no secrets are stored on the host.
+services:
+  - type: web
+    name: stellar-asset-radar
+    runtime: node
+    plan: free
+    rootDir: api
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
+      - key: TRUST_PROXY
+        value: "1"
